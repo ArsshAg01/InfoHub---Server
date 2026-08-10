@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#202123">
+<title>InfoHub AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f7f7f8;color:#171717}
+.app{height:100vh;display:flex}
+.sidebar{width:260px;background:#202123;color:#fff;padding:14px;display:flex;flex-direction:column}
+.logo{font-size:22px;font-weight:700;padding:10px 8px 18px}
+.new{border:1px solid #565656;background:#2b2c2f;color:#fff;border-radius:9px;padding:12px;text-align:left;font-size:15px;cursor:pointer}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:58px;border-bottom:1px solid #ddd;background:#fff;display:flex;align-items:center;padding:0 20px;font-weight:700}
+.chat{flex:1;overflow-y:auto;padding:30px 15px 120px}
+.msg{max-width:850px;margin:0 auto 25px;display:flex;gap:12px}
+.avatar{width:34px;height:34px;border-radius:9px;background:#111;color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.user .avatar{background:#ddd;color:#222}
+.bubble{line-height:1.6;white-space:pre-wrap;word-break:break-word;padding-top:4px}
+.composer{position:fixed;bottom:0;left:260px;right:0;padding:15px;background:linear-gradient(transparent,#f7f7f8 35%)}
+form{max-width:850px;margin:auto;display:flex;background:#fff;border:1px solid #ccc;border-radius:14px;padding:7px;box-shadow:0 3px 15px #0001}
+textarea{flex:1;border:0;outline:0;resize:none;padding:10px;font:inherit;max-height:140px}
+.send{border:0;border-radius:10px;background:#111;color:#fff;padding:0 17px;font-weight:700;cursor:pointer}
+.send:disabled{opacity:.5}
+@media(max-width:650px){
+.sidebar{display:none}
+.composer{left:0}
+.top{padding:0 15px}
+.chat{padding-top:20px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+<div class="logo">✦ InfoHub</div>
+<button class="new" onclick="newChat()">＋ New chat</button>
+</aside>
+<main class="main">
+<header class="top">InfoHub AI</header>
+<section class="chat" id="chat">
+<div class="msg">
+<div class="avatar">I</div>
+<div class="bubble">Hi! I'm InfoHub 👋
+Ask me anything.</div>
+</div>
+</section>
+</main>
+<div class="composer">
+<form id="form">
+<textarea id="input" rows="1" placeholder="Message InfoHub..."></textarea>
+<button class="send" id="send">↑</button>
+</form>
+</div>
+</div>
+<script>
+const API="https://infohub-server-2.onrender.com";
+const chat=document.getElementById("chat");
+const input=document.getElementById("input");
+const sendButton=document.getElementById("send");
+let messages=[];
+function addMessage(text,isUser){
+    const msg=document.createElement("div");
+    msg.className="msg"+(isUser?" user":"");
+    const avatar=document.createElement("div");
+    avatar.className="avatar";
+    avatar.textContent=isUser?"U":"I";
+    const bubble=document.createElement("div");
+    bubble.className="bubble";
+    bubble.textContent=text;
+    msg.appendChild(avatar);
+    msg.appendChild(bubble);
+    chat.appendChild(msg);
+    chat.scrollTop=chat.scrollHeight;
+}
+function newChat(){
+    messages=[];
+    chat.innerHTML="";
+    addMessage("New chat started. What would you like to know?",false);
+}
+async function sendMessage(){
+    const text=input.value.trim();
+    if(!text)return;
+    addMessage(text,true);
+    messages.push({text:text,isUser:true});
+    input.value="";
+    sendButton.disabled=true;
+    addMessage("Thinking…",false);
+    const thinking=chat.lastElementChild;
+    try{
+        const response=await fetch(API+"/chat",{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({messages})
+        });
+        if(!response.ok)throw new Error("Server error");
+        const data=await response.json();
+        thinking.remove();
+        addMessage(data.answer||"I couldn't generate a response.",false);
+        messages.push({text:data.answer,isUser:false});
+    }catch(error){
+        thinking.remove();
+        addMessage("Sorry, InfoHub couldn't connect to its AI server. Please try again.",false);
+    }
+    sendButton.disabled=false;
+    input.focus();
+}
+document.getElementById("form").addEventListener("submit",function(e){
+    e.preventDefault();
+    sendMessage();
+});
+input.addEventListener("keydown",function(e){
+    if(e.key==="Enter"&&!e.shiftKey){
+        e.preventDefault();
+        sendMessage();
+    }
+});
+</script>
+</body>
+</html>
